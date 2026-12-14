@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f6f2">
+  <title>Binomialverteilung · Histogramm</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172f2c;
+      background: #f3f6f2;
+      --muted: #4a615c;
+      --border: #d3ded7;
+      --teal: #226b60;
+      --error: #9c2c27;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    h1, h2, p, figure { margin: 0; }
+    .page { width: min(100% - 3.5rem, 72rem); margin: 0 auto; padding: 3.75rem 0; }
+    header { margin-bottom: 2rem; }
+    h1 {
+      font: 500 clamp(2.15rem, 5.3vw, 4.35rem)/1.07 Georgia, "Times New Roman", serif;
+      letter-spacing: -.05em;
+      overflow-wrap: anywhere;
+    }
+    header p { color: var(--muted); margin-top: .8rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    .card { min-width: 0; border: 1px solid var(--border); border-radius: 1.125rem; background: #fff; padding: 1.35rem; }
+    h2 { font-size: 1.16rem; line-height: 1.25; letter-spacing: -.02em; }
+    .fields { display: grid; gap: .95rem; margin-top: 1.25rem; }
+    .field { min-width: 0; }
+    label { display: block; font-size: .9rem; font-weight: 650; }
+    .symbol { font-family: Georgia, serif; font-style: italic; font-size: 1.075em; margin-right: .25em; color: var(--teal); }
+    input {
+      width: 100%;
+      margin-top: .35rem;
+      min-height: 2.85rem;
+      padding: .5rem .7rem;
+      border: 1px solid #aebfb7;
+      border-radius: .55rem;
+      background: #fcfdfc;
+      color: inherit;
+      font: inherit;
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+    }
+    input:focus-visible, canvas:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+    input[aria-invalid="true"] { border-color: var(--error); }
+    .hint { margin-top: .35rem; color: var(--muted); font-size: .875rem; line-height: 1.35; }
+    .hint.error { color: var(--error); }
+    .mean { background: #e8f3ec; border: 1px solid #cce0d4; border-radius: .8rem; margin-top: 1.4rem; padding: 1rem; }
+    .mean h2 { font-size: .95rem; color: #294d42; }
+    output { display: block; margin: .2rem 0 .25rem; font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.15; font-weight: 650; letter-spacing: -.045em; overflow-wrap: anywhere; }
+    .formula { color: #39594f; font-size: .9rem; overflow-wrap: anywhere; }
+    .chart-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; margin-bottom: .95rem; }
+    .distribution { font-size: 1rem; color: var(--muted); overflow-wrap: anywhere; }
+    .distribution sub { font-size: .875rem; line-height: 0; }
+    .chart { position: relative; }
+    .axis-title { color: var(--muted); font-size: .875rem; }
+    .x-title { text-align: center; padding-left: 2rem; }
+    canvas { display: block; width: 100%; height: clamp(13rem, 36vw, 20rem); touch-action: pan-y; border-radius: .2rem; }
+    .chart.empty canvas, .chart.empty .axis-title { visibility: hidden; }
+    .empty-message { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 1rem; color: var(--muted); }
+    .empty-message[hidden], [hidden] { display: none; }
+    .chart-note { margin: .7rem 0; color: var(--muted); font-size: .875rem; }
+    .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.25rem; margin-top: .8rem; color: var(--muted); font-size: .875rem; }
+    .legend-item { display: inline-flex; gap: .45rem; align-items: center; }
+    .legend-bar { width: .68rem; height: .68rem; border-radius: .15rem; background: #459587; }
+    .legend-mean { width: 1rem; border-top: 2px dashed #aa5a1f; }
+    .readout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .25rem 1rem;
+      margin-top: 1rem;
+      border-top: 1px solid var(--border);
+      padding-top: .9rem;
+    }
+    .readout strong { color: #174e44; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .chart-help { color: var(--muted); font-size: .875rem; margin-top: .2rem; }
+
+    @media (max-width: 46rem) {
+      .page { width: min(100% - 1.75rem, 37rem); padding: 1.65rem 0 2rem; }
+      header { margin-bottom: 1.15rem; }
+      header p { margin-top: .5rem; }
+      .layout { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+      .card { padding: .95rem; border-radius: .9rem; }
+      .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .8rem; }
+      .mean { margin-top: .9rem; padding: .7rem .85rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: center; column-gap: .6rem; }
+      .mean h2 { grid-column: 1; grid-row: 1; }
+      .mean output { grid-column: 2; grid-row: 1 / span 2; max-width: 8rem; margin: 0; text-align: right; }
+      .formula { grid-column: 1; grid-row: 2; margin-top: .15rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Binomialverteilung</h1>
+      <p>Wie wahrscheinlich sind genau <i>k</i> Erfolge bei <i>n</i> unabhängigen Versuchen?</p>
+    </header>
+
+    <div class="layout">
+      <section class="card" aria-labelledby="parameters-title">
+        <h2 id="parameters-title">Eingaben</h2>
+        <div class="fields">
+          <div class="field">
+            <label for="trials"><span class="symbol">n</span> Versuche</label>
+            <input id="trials" type="text" inputmode="numeric" value="20" autocomplete="off" aria-describedby="trials-hint">
+            <p class="hint" id="trials-hint" aria-live="polite">Ganze Zahl von 0 bis 10.000</p>
+          </div>
+          <div class="field">
+            <label for="chance"><span class="symbol">p</span> Erfolgschance</label>
+            <input id="chance" type="text" inputmode="decimal" value="0,35" autocomplete="off" aria-describedby="chance-hint">
+            <p class="hint" id="chance-hint" aria-live="polite">0 bis 1, zum Beispiel 0,35</p>
+          </div>
+        </div>
+        <section class="mean" aria-labelledby="mean-title">
+          <h2 id="mean-title">Erwartungswert</h2>
+          <output id="mean" for="trials chance" aria-labelledby="mean-title"></output>
+          <p class="formula" id="formula">E(X) = n · p</p>
+        </section>
+      </section>
+
+      <figure class="card" aria-labelledby="chart-title">
+        <div class="chart-header">
+          <h2 id="chart-title">Histogramm</h2>
+          <p class="distribution" id="distribution" hidden><i>X</i> ∼ <i>B</i><sub id="distribution-parameters"></sub></p>
+        </div>
+        <div class="chart" id="chart">
+          <p class="axis-title">Wahrscheinlichkeit P(X = k)</p>
+          <canvas id="histogram" tabindex="0" role="slider" aria-label="Anzahl der Erfolge im Histogramm" aria-describedby="chart-help"></canvas>
+          <p class="axis-title x-title">Anzahl der Erfolge k</p>
+          <p class="empty-message" id="empty-message" hidden>Gib gültige Werte für n und p ein.</p>
+        </div>
+        <div id="chart-details">
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-bar" aria-hidden="true"></span> Einzelwahrscheinlichkeit</span>
+            <span class="legend-item"><span class="legend-mean" aria-hidden="true"></span> Erwartungswert</span>
+          </div>
+          <p class="chart-note" id="chart-note" hidden></p>
+          <div class="readout"><span id="event"></span><strong id="probability"></strong></div>
+          <p class="chart-help" id="chart-help">Balken antippen oder mit den Pfeiltasten auswählen.</p>
+        </div>
+      </figure>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const trials = document.querySelector("#trials");
+    const chance = document.querySelector("#chance");
+    const trialsHint = document.querySelector("#trials-hint");
+    const chanceHint = document.querySelector("#chance-hint");
+    const meanOutput = document.querySelector("#mean");
+    const formula = document.querySelector("#formula");
+    const distribution = document.querySelector("#distribution");
+    const distributionParameters = document.querySelector("#distribution-parameters");
+    const chart = document.querySelector("#chart");
+    const canvas = document.querySelector("#histogram");
+    const context = canvas.getContext("2d");
+    const emptyMessage = document.querySelector("#empty-message");
+    const chartDetails = document.querySelector("#chart-details");
+    const chartNote = document.querySelector("#chart-note");
+    const eventLabel = document.querySelector("#event");
+    const probabilityLabel = document.querySelector("#probability");
+
+    const integerFormat = new Intl.NumberFormat("de-DE");
+    const numberFormat = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 12 });
+    const chanceFormat = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 17 });
+    const scientificFormat = new Intl.NumberFormat("de-DE", { notation: "scientific", maximumSignificantDigits: 4 });
+    const axisPercent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 2 });
+    const detailPercent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 4 });
+    let data = null;
+    let selected = 0;
+    let plot = null;
+
+    function formatNumber(value) {
+      return value > 0 && value < 0.000001 ? scientificFormat.format(value) : numberFormat.format(value);
+    }
+
+    function formatProbability(value) {
+      return value > 0 && value < 0.000001
+        ? scientificFormat.format(value * 100) + "\u00a0%"
+        : detailPercent.format(value);
+    }
+
+    function binomialProbabilities(n, p) {
+      const values = new Float64Array(n + 1);
+      if (p === 0 || p === 1 || n === 0) {
+        values[p === 1 ? n : 0] = 1;
+        return values;
+      }
+
+      // Start at a mode so the relative probabilities decrease towards either tail.
+      const mode = Math.min(n, Math.floor((n + 1) * p));
+      const q = 1 - p;
+      values[mode] = 1;
+      let total = 1;
+      for (let k = mode; k > 0; k--) {
+        values[k - 1] = values[k] * (k / (n - k + 1)) * (q / p);
+        total += values[k - 1];
+      }
+      for (let k = mode; k < n; k++) {
+        values[k + 1] = values[k] * ((n - k) / (k + 1)) * (p / q);
+        total += values[k + 1];
+      }
+      for (let k = 0; k <= n; k++) values[k] /= total;
+      return values;
+    }
+
+    function setHint(input, hint, valid, help, correction) {
+      input.setAttribute("aria-invalid", String(!valid));
+      hint.classList.toggle("error", !valid);
+      const message = valid ? help : correction;
+      if (hint.textContent !== message) hint.textContent = message;
+    }
+
+    function update() {
+      const trialText = trials.value.trim();
+      const chanceText = chance.value.trim();
+      const n = Number(trialText.replaceAll(".", ""));
+      const p = Number(chanceText.replace(",", "."));
+      const validN = /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(trialText) && n <= 10000;
+      const validP = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(chanceText) && p >= 0 && p <= 1;
+      setHint(trials, trialsHint, validN, "Ganze Zahl von 0 bis 10.000", "Gib eine ganze Zahl von 0 bis 10.000 ein.");
+      setHint(chance, chanceHint, validP, "0 bis 1, zum Beispiel 0,35", "Gib eine Zahl von 0 bis 1 ein.");
+      const valid = validN && validP;
+
+      distribution.hidden = !valid;
+      chart.classList.toggle("empty", !valid);
+      emptyMessage.hidden = valid;
+      chartDetails.hidden = !valid;
+      canvas.tabIndex = valid ? 0 : -1;
+      if (!valid) {
+        data = null;
+        plot = null;
+        meanOutput.value = "–";
+        formula.textContent = "E(X) = n · p";
+        return;
+      }
+
+      const mean = n * p;
+      const radius = Math.max(4, 5 * Math.sqrt(n * p * (1 - p)));
+      const start = n <= 30 ? 0 : Math.max(0, Math.floor(mean - radius));
+      const end = n <= 30 ? n : Math.min(n, Math.ceil(mean + radius));
+      const probabilities = binomialProbabilities(n, p);
+      data = { mean, start, end, probabilities };
+
+      const formattedChance = p > 0 && p < 0.000001 ? scientificFormat.format(p) : chanceFormat.format(p);
+      meanOutput.value = formatNumber(mean);
+      formula.textContent = "E(X) = " + integerFormat.format(n) + " · " + formattedChance;
+      distributionParameters.textContent = integerFormat.format(n) + ";\u2009" + formattedChance;
+      chartNote.hidden = start === 0 && end === n;
+      chartNote.textContent = "Gezeigter Bereich: k = " + integerFormat.format(start) + " bis " + integerFormat.format(end) + " von insgesamt 0 bis " + integerFormat.format(n) + ".";
+      canvas.setAttribute("aria-valuemin", start);
+      canvas.setAttribute("aria-valuemax", end);
+      selectBar(Math.min(n, Math.floor((n + 1) * p)));
+    }
+
+    function niceStep(value, bases) {
+      const power = 10 ** Math.floor(Math.log10(value));
+      return bases.find(base => base * power >= value) * power;
+    }
+
+    function draw() {
+      if (!data) return;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      if (!width || !height) return;
+      const density = window.devicePixelRatio || 1;
+      const pixelWidth = Math.round(width * density);
+      const pixelHeight = Math.round(height * density);
+      if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+      if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+      context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+      context.clearRect(0, 0, width, height);
+
+      const { mean, start, end, probabilities } = data;
+      const peak = Math.max(...probabilities.subarray(start, end + 1));
+      const step = niceStep(peak / 4, [1, 2, 2.5, 5, 10]);
+      const tickCount = Math.ceil(peak / step);
+      const yMax = Math.min(1, tickCount * step);
+      context.font = "13px system-ui, sans-serif";
+      const left = Math.ceil(context.measureText(axisPercent.format(yMax)).width) + 10;
+      const right = width - 8;
+      const top = 10;
+      const bottom = height - 27;
+      const slot = (right - left) / (end - start + 1);
+      const x = k => left + (k - start + 0.5) * slot;
+      const y = value => bottom - (value / yMax) * (bottom - top);
+      plot = { left, right, top, bottom, slot };
+
+      context.lineWidth = 1;
+      context.textAlign = "right";
+      context.textBaseline = "middle";
+      context.fillStyle = "#4a615c";
+      for (let i = 0; i <= tickCount; i++) {
+        const value = i === tickCount ? yMax : i * step;
+        const gridY = y(value);
+        context.strokeStyle = i === 0 ? "#aebfb7" : "#e0e8e2";
+        context.beginPath();
+        context.moveTo(left, gridY);
+        context.lineTo(right, gridY);
+        context.stroke();
+        context.fillText(axisPercent.format(value), left - 8, gridY);
+      }
+
+      const barWidth = Math.max(slot * 0.78, slot - 9);
+      for (let k = start; k <= end; k++) {
+        const barTop = y(probabilities[k]);
+        context.fillStyle = k === selected ? "#174e44" : "#459587";
+        context.fillRect(x(k) - barWidth / 2, barTop, barWidth, bottom - barTop);
+      }
+
+      context.strokeStyle = "#aa5a1f";
+      context.lineWidth = 2;
+      context.setLineDash([5, 4]);
+      context.beginPath();
+      context.moveTo(x(mean), top);
+      context.lineTo(x(mean), bottom);
+      context.stroke();
+      context.setLineDash([]);
+
+      context.textBaseline = "top";
+      context.textAlign = "center";
+      context.fillStyle = "#4a615c";
+      const endLabel = integerFormat.format(end);
+      const labelWidth = context.measureText(endLabel).width + 13;
+      const minStep = Math.max(1, labelWidth / slot);
+      const xStep = niceStep(minStep, [1, 2, 5, 10]);
+      for (let k = start; k <= end; k += xStep) {
+        const label = integerFormat.format(k);
+        const halfWidth = context.measureText(label).width / 2;
+        context.fillText(label, Math.max(halfWidth, Math.min(x(k), width - halfWidth)), bottom + 7);
+      }
+    }
+
+    function selectBar(k) {
+      selected = Math.max(data.start, Math.min(data.end, k));
+      const count = integerFormat.format(selected);
+      const probability = formatProbability(data.probabilities[selected]);
+      eventLabel.textContent = "P(X = " + count + ")";
+      probabilityLabel.textContent = probability;
+      canvas.setAttribute("aria-valuenow", selected);
+      canvas.setAttribute("aria-valuetext", count + " Erfolge, " + probability);
+      draw();
+    }
+
+    function selectFromPointer(event) {
+      if (!data || !plot) return;
+      const bounds = canvas.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      if (x < plot.left || x > plot.right || y < plot.top || y > plot.bottom + 5) return;
+      const k = Math.min(data.end, data.start + Math.floor((x - plot.left) / plot.slot));
+      if (k !== selected) selectBar(k);
+    }
+
+    trials.addEventListener("input", update);
+    chance.addEventListener("input", update);
+    canvas.addEventListener("pointermove", event => {
+      if (event.pointerType === "mouse") selectFromPointer(event);
+    });
+    canvas.addEventListener("pointerup", selectFromPointer);
+    canvas.addEventListener("keydown", event => {
+      if (!data) return;
+      switch (event.key) {
+        case "ArrowLeft":
+        case "ArrowDown":
+          selectBar(selected - 1);
+          break;
+        case "ArrowRight":
+        case "ArrowUp":
+          selectBar(selected + 1);
+          break;
+        case "Home":
+          selectBar(data.start);
+          break;
+        case "End":
+          selectBar(data.end);
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    });
+
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(draw).observe(canvas);
+    } else {
+      window.addEventListener("resize", draw);
+    }
+    update();
+  </script>
+</body>
+</html>
